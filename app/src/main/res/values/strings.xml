@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">CatatKas</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_stats">Statistik</string>
+    <string name="nav_ai">Asisten AI</string>
+    <string name="nav_bills">Tagihan</string>
+    <string name="nav_settings">Pengaturan</string>
+    <string name="auth_title">CatatKas</string>
+    <string name="auth_subtitle">Kelola pemasukan, target hemat, pengingat tagihan, dan evaluasi AI secara aman lintas perangkat.</string>
+    <string name="sign_in_google">Masuk dengan Google</string>
+    <string name="biometric_lock_title">CatatKas Terkunci</string>
+    <string name="biometric_lock_subtitle">Verifikasi sidik jari, wajah, atau kunci perangkat untuk membuka data keuangan Anda.</string>
+    <string name="biometric_unlock_button">Buka Kunci Biometrik</string>
+    <string name="notification_channel_bills">Pengingat Tagihan</string>
+    <string name="notification_channel_backup">Pencadangan Harian</string>
+</resources>

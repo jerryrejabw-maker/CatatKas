@@ -1,0 +1,562 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedEmail(emailLower) {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email is string &&
+             request.auth.token.email.lower() == emailLower;
+    }
+
+    function isValidPairMemberList(members) {
+      return members is list &&
+             members.size() == 2 &&
+             members[0] is string && members[0].size() >= 1 && members[0].size() <= 128 &&
+             members[1] is string && members[1].size() >= 1 && members[1].size() <= 128 &&
+             members[0] != members[1];
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.type in ['INCOME', 'EXPENSE'] &&
+             data.amount is int && data.amount > 0 && data.amount <= 1000000000000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+             data.note is string && data.note.size() <= 200 &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40 &&
+             data.categorizationMode in ['MANUAL', 'AUTO'] &&
+             data.occurredAtMillis is int && data.occurredAtMillis > 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBill(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.amount is int && data.amount > 0 && data.amount <= 1000000000000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+             data.nextDueMillis is int && data.nextDueMillis > 0 &&
+             data.recurrence in ['MONTHLY', 'WEEKLY', 'ONCE'] &&
+             data.paid is bool &&
+             (!('lastPaidAtMillis' in data) || (data.lastPaidAtMillis is int && data.lastPaidAtMillis > 0)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCategoryRule(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.keyword is string && data.keyword.size() >= 1 && data.keyword.size() <= 60 &&
+             data.type in ['INCOME', 'EXPENSE'] &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavingsGoal(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+             data.targetReductionPercent is int && data.targetReductionPercent >= 0 && data.targetReductionPercent <= 90 &&
+             (!('customMonthlyCap' in data) || (data.customMonthlyCap is int && data.customMonthlyCap > 0 && data.customMonthlyCap <= 1000000000000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCoupleInvite(data) {
+      return data.inviterUid is string && data.inviterUid.size() >= 1 && data.inviterUid.size() <= 128 &&
+             data.inviterName is string && data.inviterName.size() >= 1 && data.inviterName.size() <= 80 &&
+             data.mode in ['CODE', 'EMAIL'] &&
+             (
+               (data.mode == 'CODE' && !('targetEmailLower' in data)) ||
+               (data.mode == 'EMAIL' && 'targetEmailLower' in data && data.targetEmailLower is string && data.targetEmailLower.size() >= 3 && data.targetEmailLower.size() <= 160)
+             ) &&
+             data.status in ['PENDING', 'ACCEPTED', 'CANCELLED'] &&
+             (!('acceptedByUid' in data) || (data.acceptedByUid is string && data.acceptedByUid.size() >= 1 && data.acceptedByUid.size() <= 128)) &&
+             (!('acceptedByName' in data) || (data.acceptedByName is string && data.acceptedByName.size() >= 1 && data.acceptedByName.size() <= 80)) &&
+             (!('coupleId' in data) || isValidId(data.coupleId)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCoupleLink(data) {
+      return isValidPairMemberList(data.memberUids) &&
+             data.uid1 is string && data.uid1.size() >= 1 && data.uid1.size() <= 128 &&
+             data.uid2 is string && data.uid2.size() >= 1 && data.uid2.size() <= 128 &&
+             data.uid1 != data.uid2 &&
+             data.memberUids[0] == data.uid1 &&
+             data.memberUids[1] == data.uid2 &&
+             data.uid1Name is string && data.uid1Name.size() >= 1 && data.uid1Name.size() <= 80 &&
+             data.uid2Name is string && data.uid2Name.size() >= 1 && data.uid2Name.size() <= 80 &&
+             data.status in ['ACTIVE', 'UNLINKED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPartnerPrivacy(data, coupleId, ownerUid) {
+      return data.ownerUid is string && data.ownerUid == ownerUid &&
+             data.coupleId is string && data.coupleId == coupleId &&
+             isValidPairMemberList(data.memberUids) &&
+             ownerUid in data.memberUids &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.detailMode in ['SUMMARY_AND_TRANSACTIONS', 'SUMMARY_ONLY'] &&
+             data.shareIncome is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPartnerMonthlySummary(data, coupleId) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.coupleId is string && data.coupleId == coupleId &&
+             isValidPairMemberList(data.memberUids) &&
+             data.ownerUid in data.memberUids &&
+             data.year is int && data.year >= 2000 && data.year <= 2100 &&
+             data.month is int && data.month >= 1 && data.month <= 12 &&
+             data.totalExpense is int && data.totalExpense >= 0 && data.totalExpense <= 1000000000000 &&
+             data.totalIncome is int && data.totalIncome >= 0 && data.totalIncome <= 1000000000000 &&
+             data.incomeShared is bool &&
+             data.detailShared is bool &&
+             data.transactionCount is int && data.transactionCount >= 0 && data.transactionCount <= 100000 &&
+             data.categoryTotals is map && data.categoryTotals.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSharedEntry(data, coupleId) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.coupleId is string && data.coupleId == coupleId &&
+             isValidPairMemberList(data.memberUids) &&
+             data.ownerUid in data.memberUids &&
+             isValidId(data.sourceTxId) &&
+             data.type in ['INCOME', 'EXPENSE'] &&
+             data.amount is int && data.amount > 0 && data.amount <= 1000000000000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+             data.note is string && data.note.size() <= 200 &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40 &&
+             data.occurredAtMillis is int && data.occurredAtMillis > 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Private per-user financial records (100% isolated — partner NEVER accesses these)
+    match /users/{userId} {
+      // Subcollection: Transactions
+      match /transactions/{transactionId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(transactionId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'type', 'amount', 'category', 'note',
+                           'paymentMethod', 'categorizationMode', 'occurredAtMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'type', 'amount', 'category', 'note',
+                           'paymentMethod', 'categorizationMode', 'occurredAtMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTransaction(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         isValidTransaction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'type', 'amount', 'category', 'note',
+                           'paymentMethod', 'categorizationMode', 'occurredAtMillis',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      // Subcollection: Bill Reminders
+      match /bills/{billId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(billId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(billId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'amount', 'category',
+                           'nextDueMillis', 'recurrence', 'paid',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'amount', 'category',
+                           'nextDueMillis', 'recurrence', 'paid', 'lastPaidAtMillis',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBill(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(billId) &&
+                         isValidBill(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'amount', 'category',
+                           'nextDueMillis', 'recurrence', 'paid', 'lastPaidAtMillis',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(billId);
+      }
+
+      // Subcollection: Category Automation Rules
+      match /category_rules/{ruleId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(ruleId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(ruleId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'keyword', 'type', 'category',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'keyword', 'type', 'category',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCategoryRule(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(ruleId) &&
+                         isValidCategoryRule(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'keyword', 'type', 'category', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(ruleId);
+      }
+
+      // Subcollection: Savings Goals (Monthly Comparison)
+      match /savings_goals/{goalId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(goalId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(goalId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'category', 'targetReductionPercent',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'category', 'targetReductionPercent',
+                           'customMonthlyCap', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSavingsGoal(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(goalId) &&
+                         isValidSavingsGoal(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'category', 'targetReductionPercent',
+                           'customMonthlyCap', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(goalId);
+      }
+    }
+
+    // Couple Mode: Invitations (Code + Verified Google Email)
+    match /couple_invites/{inviteId} {
+      allow get: if isSignedIn() &&
+                    isValidId(inviteId) &&
+                    (
+                      resource == null ||
+                      existing().inviterUid == request.auth.uid ||
+                      existing().mode == 'CODE' ||
+                      (existing().mode == 'EMAIL' && isVerifiedEmail(existing().targetEmailLower)) ||
+                      ('acceptedByUid' in existing() && existing().acceptedByUid == request.auth.uid)
+                    );
+
+      allow list: if isSignedIn() &&
+                     (
+                       existing().inviterUid == request.auth.uid ||
+                       (existing().mode == 'EMAIL' && isVerifiedEmail(existing().targetEmailLower))
+                     );
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       incoming().keys().hasAll([
+                         'inviterUid', 'inviterName', 'mode', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'inviterUid', 'inviterName', 'mode', 'targetEmailLower', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().inviterUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       isValidCoupleInvite(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       isValidCoupleInvite(incoming()) &&
+                       existing().status == 'PENDING' &&
+                       incoming().inviterUid == existing().inviterUid &&
+                       incoming().mode == existing().mode &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Inviter cancels pending invite
+                         (
+                           existing().inviterUid == request.auth.uid &&
+                           incoming().status == 'CANCELLED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) ||
+                         // Action: Verified email recipient declines invite
+                         (
+                           existing().mode == 'EMAIL' &&
+                           isVerifiedEmail(existing().targetEmailLower) &&
+                           incoming().status == 'CANCELLED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) ||
+                         // Action: Partner accepts invite (CODE or verified EMAIL)
+                         (
+                           request.auth.uid != existing().inviterUid &&
+                           (
+                             existing().mode == 'CODE' ||
+                             (existing().mode == 'EMAIL' && isVerifiedEmail(existing().targetEmailLower))
+                           ) &&
+                           incoming().status == 'ACCEPTED' &&
+                           'acceptedByUid' in incoming() &&
+                           incoming().acceptedByUid == request.auth.uid &&
+                           'acceptedByName' in incoming() &&
+                           'coupleId' in incoming() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'acceptedByUid', 'acceptedByName', 'coupleId', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       existing().inviterUid == request.auth.uid;
+    }
+
+    // Couple Mode: Active Partner Links & Read-Only Mirror Subcollections
+    match /couples/{coupleId} {
+      allow get: if isSignedIn() &&
+                    isValidId(coupleId) &&
+                    (resource == null || request.auth.uid in existing().memberUids);
+
+      allow list: if isSignedIn() &&
+                     request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(coupleId) &&
+                       incoming().keys().hasAll([
+                         'memberUids', 'uid1', 'uid1Name', 'uid2', 'uid2Name',
+                         'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'memberUids', 'uid1', 'uid1Name', 'uid2', 'uid2Name',
+                         'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().status == 'ACTIVE' &&
+                       request.auth.uid in incoming().memberUids &&
+                       isValidCoupleLink(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(coupleId) &&
+                       isValidCoupleLink(incoming()) &&
+                       existing().status == 'ACTIVE' &&
+                       request.auth.uid in existing().memberUids &&
+                       incoming().memberUids == existing().memberUids &&
+                       incoming().uid1 == existing().uid1 &&
+                       incoming().uid2 == existing().uid2 &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Either partner unlinks the couple (terminal state)
+                         (
+                           incoming().status == 'UNLINKED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) ||
+                         // Action: Refresh display name while active
+                         (
+                           incoming().status == 'ACTIVE' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['uid1Name', 'uid2Name', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+
+      // Subcollection: Per-partner privacy preferences (owner-write, both-read)
+      match /member_privacy/{ownerUid} {
+        allow get: if isSignedIn() &&
+                      isValidId(coupleId) &&
+                      isValidId(ownerUid) &&
+                      (resource == null || request.auth.uid in existing().memberUids);
+
+        allow list: if isSignedIn() &&
+                       request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(ownerUid) &&
+                         request.auth.uid == ownerUid &&
+                         incoming().keys().hasAll([
+                           'ownerUid', 'coupleId', 'memberUids', 'displayName',
+                           'detailMode', 'shareIncome', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'ownerUid', 'coupleId', 'memberUids', 'displayName',
+                           'detailMode', 'shareIncome', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPartnerPrivacy(incoming(), coupleId, ownerUid) &&
+                         existsAfter(/databases/$(database)/documents/couples/$(coupleId)) &&
+                         getAfter(/databases/$(database)/documents/couples/$(coupleId)).data.status == 'ACTIVE' &&
+                         incoming().memberUids == getAfter(/databases/$(database)/documents/couples/$(coupleId)).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(ownerUid) &&
+                         request.auth.uid == ownerUid &&
+                         isValidPartnerPrivacy(incoming(), coupleId, ownerUid) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().coupleId == existing().coupleId &&
+                         incoming().memberUids == existing().memberUids &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'detailMode', 'shareIncome', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(ownerUid) &&
+                         request.auth.uid == ownerUid;
+      }
+
+      // Subcollection: Monthly category summaries (owner-write, partner read-only)
+      match /monthly_summaries/{summaryId} {
+        allow get: if isSignedIn() &&
+                      isValidId(coupleId) &&
+                      isValidId(summaryId) &&
+                      (resource == null || request.auth.uid in existing().memberUids);
+
+        allow list: if isSignedIn() &&
+                       request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(summaryId) &&
+                         incoming().ownerUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'ownerUid', 'coupleId', 'memberUids', 'year', 'month',
+                           'totalExpense', 'totalIncome', 'incomeShared', 'detailShared',
+                           'transactionCount', 'categoryTotals', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'ownerUid', 'coupleId', 'memberUids', 'year', 'month',
+                           'totalExpense', 'totalIncome', 'incomeShared', 'detailShared',
+                           'transactionCount', 'categoryTotals', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPartnerMonthlySummary(incoming(), coupleId) &&
+                         existsAfter(/databases/$(database)/documents/couples/$(coupleId)) &&
+                         getAfter(/databases/$(database)/documents/couples/$(coupleId)).data.status == 'ACTIVE' &&
+                         incoming().memberUids == getAfter(/databases/$(database)/documents/couples/$(coupleId)).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(summaryId) &&
+                         existing().ownerUid == request.auth.uid &&
+                         isValidPartnerMonthlySummary(incoming(), coupleId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().coupleId == existing().coupleId &&
+                         incoming().memberUids == existing().memberUids &&
+                         incoming().year == existing().year &&
+                         incoming().month == existing().month &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'totalExpense', 'totalIncome', 'incomeShared', 'detailShared',
+                           'transactionCount', 'categoryTotals', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(summaryId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+
+      // Subcollection: Read-only transaction mirror (owner-write, partner read-only)
+      match /shared_entries/{entryId} {
+        allow get: if isSignedIn() &&
+                      isValidId(coupleId) &&
+                      isValidId(entryId) &&
+                      (resource == null || request.auth.uid in existing().memberUids);
+
+        allow list: if isSignedIn() &&
+                       request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(entryId) &&
+                         incoming().ownerUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'ownerUid', 'coupleId', 'memberUids', 'sourceTxId',
+                           'type', 'amount', 'category', 'note', 'paymentMethod',
+                           'occurredAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'ownerUid', 'coupleId', 'memberUids', 'sourceTxId',
+                           'type', 'amount', 'category', 'note', 'paymentMethod',
+                           'occurredAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSharedEntry(incoming(), coupleId) &&
+                         existsAfter(/databases/$(database)/documents/couples/$(coupleId)) &&
+                         getAfter(/databases/$(database)/documents/couples/$(coupleId)).data.status == 'ACTIVE' &&
+                         incoming().memberUids == getAfter(/databases/$(database)/documents/couples/$(coupleId)).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(entryId) &&
+                         existing().ownerUid == request.auth.uid &&
+                         isValidSharedEntry(incoming(), coupleId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().coupleId == existing().coupleId &&
+                         incoming().memberUids == existing().memberUids &&
+                         incoming().sourceTxId == existing().sourceTxId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'type', 'amount', 'category', 'note', 'paymentMethod',
+                           'occurredAtMillis', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(entryId) &&
+                         existing().ownerUid == request.auth.uid;
+      }
+    }
+  }
+}

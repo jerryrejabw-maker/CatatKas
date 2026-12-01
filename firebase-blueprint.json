@@ -1,0 +1,559 @@
+{
+  "entities": {
+    "TransactionRecord": {
+      "title": "TransactionRecord",
+      "description": "Catatan transaksi pemasukan atau pengeluaran pengguna dalam IDR.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pengguna pemilik dokumen."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["INCOME", "EXPENSE"],
+          "description": "Jenis transaksi."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Nominal transaksi dalam Rupiah (IDR)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Kategori transaksi."
+        },
+        "note": {
+          "type": "string",
+          "description": "Catatan atau nama merchant transaksi."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Metode pembayaran yang digunakan."
+        },
+        "categorizationMode": {
+          "type": "string",
+          "enum": ["MANUAL", "AUTO"],
+          "description": "Mode penentuan kategori saat transaksi dibuat."
+        },
+        "occurredAtMillis": {
+          "type": "integer",
+          "description": "Waktu kejadian transaksi dalam epoch milidetik."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dokumen dibuat (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dokumen diperbarui (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "type",
+        "amount",
+        "category",
+        "note",
+        "paymentMethod",
+        "categorizationMode",
+        "occurredAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BillReminder": {
+      "title": "BillReminder",
+      "description": "Pengingat tagihan berkala atau sekali bayar milik pengguna.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pengguna pemilik dokumen."
+        },
+        "title": {
+          "type": "string",
+          "description": "Judul tagihan."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Nominal tagihan dalam IDR."
+        },
+        "category": {
+          "type": "string",
+          "description": "Kategori pengeluaran tagihan."
+        },
+        "nextDueMillis": {
+          "type": "integer",
+          "description": "Tanggal jatuh tempo berikutnya dalam epoch milidetik."
+        },
+        "recurrence": {
+          "type": "string",
+          "enum": ["MONTHLY", "WEEKLY", "ONCE"],
+          "description": "Frekuensi pengulangan tagihan."
+        },
+        "paid": {
+          "type": "boolean",
+          "description": "Status pelunasan tagihan saat ini."
+        },
+        "lastPaidAtMillis": {
+          "type": "integer",
+          "description": "Waktu pelunasan terakhir dalam epoch milidetik (opsional)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dokumen dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dokumen diperbarui."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "amount",
+        "category",
+        "nextDueMillis",
+        "recurrence",
+        "paid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CategoryRule": {
+      "title": "CategoryRule",
+      "description": "Aturan kata kunci kustom untuk mode otomatisasi kategori transaksi.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pengguna pemilik aturan."
+        },
+        "keyword": {
+          "type": "string",
+          "description": "Kata kunci pencocokan pada catatan transaksi."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["INCOME", "EXPENSE"],
+          "description": "Jenis transaksi target."
+        },
+        "category": {
+          "type": "string",
+          "description": "Kategori target saat kata kunci cocok."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dokumen dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dokumen diperbarui."
+        }
+      },
+      "required": [
+        "userId",
+        "keyword",
+        "type",
+        "category",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Target penghematan per kategori berdasarkan pengeluaran bulan sebelumnya.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pengguna pemilik target."
+        },
+        "category": {
+          "type": "string",
+          "description": "Kategori pengeluaran target penghematan."
+        },
+        "targetReductionPercent": {
+          "type": "integer",
+          "description": "Persentase target penghematan dibanding bulan sebelumnya (0-90)."
+        },
+        "customMonthlyCap": {
+          "type": "integer",
+          "description": "Batas anggaran bulanan kustom dalam IDR (opsional)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dokumen dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dokumen diperbarui."
+        }
+      },
+      "required": [
+        "userId",
+        "category",
+        "targetReductionPercent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoupleInvite": {
+      "title": "CoupleInvite",
+      "description": "Undangan penautan pasangan melalui kode undangan 6 karakter atau alamat email Google terverifikasi.",
+      "type": "object",
+      "properties": {
+        "inviterUid": {
+          "type": "string",
+          "description": "UID pengirim undangan."
+        },
+        "inviterName": {
+          "type": "string",
+          "description": "Nama tampilan pengirim undangan."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["CODE", "EMAIL"],
+          "description": "Metode undangan pasangan."
+        },
+        "targetEmailLower": {
+          "type": "string",
+          "description": "Email Google tujuan huruf kecil (khusus mode EMAIL)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "ACCEPTED", "CANCELLED"],
+          "description": "Status siklus undangan."
+        },
+        "acceptedByUid": {
+          "type": "string",
+          "description": "UID penerima yang menyetujui undangan."
+        },
+        "acceptedByName": {
+          "type": "string",
+          "description": "Nama tampilan penerima undangan."
+        },
+        "coupleId": {
+          "type": "string",
+          "description": "ID dokumen tautan pasangan yang dibuat saat undangan diterima."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat undangan dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat undangan diperbarui."
+        }
+      },
+      "required": [
+        "inviterUid",
+        "inviterName",
+        "mode",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoupleLink": {
+      "title": "CoupleLink",
+      "description": "Tautan aktif dua akun pasangan untuk berbagi cermin pengeluaran read-only.",
+      "type": "object",
+      "properties": {
+        "memberUids": {
+          "type": "array",
+          "description": "Daftar tepat 2 UID anggota pasangan [uid1, uid2]."
+        },
+        "uid1": {
+          "type": "string",
+          "description": "UID anggota pertama."
+        },
+        "uid1Name": {
+          "type": "string",
+          "description": "Nama tampilan anggota pertama."
+        },
+        "uid2": {
+          "type": "string",
+          "description": "UID anggota kedua."
+        },
+        "uid2Name": {
+          "type": "string",
+          "description": "Nama tampilan anggota kedua."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "UNLINKED"],
+          "description": "Status koneksi pasangan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat tautan dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat tautan diperbarui."
+        }
+      },
+      "required": [
+        "memberUids",
+        "uid1",
+        "uid1Name",
+        "uid2",
+        "uid2Name",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnerPrivacySettings": {
+      "title": "PartnerPrivacySettings",
+      "description": "Pengaturan privasi berbagi data milik masing-masing anggota pasangan.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "UID pemilik pengaturan privasi."
+        },
+        "coupleId": {
+          "type": "string",
+          "description": "ID pasangan induk."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Daftar tepat 2 UID anggota pasangan untuk kontrol akses baca."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nama tampilan anggota."
+        },
+        "detailMode": {
+          "type": "string",
+          "enum": ["SUMMARY_AND_TRANSACTIONS", "SUMMARY_ONLY"],
+          "description": "Tingkat detail data yang dibagikan ke pasangan."
+        },
+        "shareIncome": {
+          "type": "boolean",
+          "description": "Apakah pemasukan ikut dibagikan ke pasangan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat diperbarui."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "coupleId",
+        "memberUids",
+        "displayName",
+        "detailMode",
+        "shareIncome",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnerMonthlySummary": {
+      "title": "PartnerMonthlySummary",
+      "description": "Ringkasan pengeluaran & kategori bulanan read-only yang dipublikasikan oleh pemilik untuk pasangannya.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "UID pemilik ringkasan."
+        },
+        "coupleId": {
+          "type": "string",
+          "description": "ID pasangan induk."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Daftar tepat 2 UID anggota pasangan."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Tahun laporan."
+        },
+        "month": {
+          "type": "integer",
+          "description": "Bulan laporan (1-12)."
+        },
+        "totalExpense": {
+          "type": "integer",
+          "description": "Total pengeluaran bulan tersebut dalam IDR."
+        },
+        "totalIncome": {
+          "type": "integer",
+          "description": "Total pemasukan (0 jika shareIncome nonaktif)."
+        },
+        "incomeShared": {
+          "type": "boolean",
+          "description": "Penanda apakah pemasukan dibagikan pada ringkasan ini."
+        },
+        "detailShared": {
+          "type": "boolean",
+          "description": "Penanda apakah daftar transaksi detail dibagikan."
+        },
+        "transactionCount": {
+          "type": "integer",
+          "description": "Jumlah transaksi yang tercakup pada ringkasan."
+        },
+        "categoryTotals": {
+          "type": "object",
+          "description": "Peta total pengeluaran per nama kategori (maks 20 kategori)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat diperbarui."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "coupleId",
+        "memberUids",
+        "year",
+        "month",
+        "totalExpense",
+        "totalIncome",
+        "incomeShared",
+        "detailShared",
+        "transactionCount",
+        "categoryTotals",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedTransactionEntry": {
+      "title": "SharedTransactionEntry",
+      "description": "Cermin transaksi read-only yang hanya dipublikasikan saat pemilik mengaktifkan mode detail.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "UID pemilik transaksi asli."
+        },
+        "coupleId": {
+          "type": "string",
+          "description": "ID pasangan induk."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Daftar tepat 2 UID anggota pasangan."
+        },
+        "sourceTxId": {
+          "type": "string",
+          "description": "ID transaksi asli pada koleksi pribadi pemilik."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["INCOME", "EXPENSE"],
+          "description": "Jenis transaksi."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Nominal transaksi dalam IDR."
+        },
+        "category": {
+          "type": "string",
+          "description": "Kategori transaksi."
+        },
+        "note": {
+          "type": "string",
+          "description": "Catatan transaksi."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Metode pembayaran."
+        },
+        "occurredAtMillis": {
+          "type": "integer",
+          "description": "Waktu kejadian transaksi dalam epoch milidetik."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp saat diperbarui."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "coupleId",
+        "memberUids",
+        "sourceTxId",
+        "type",
+        "amount",
+        "category",
+        "note",
+        "paymentMethod",
+        "occurredAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/TransactionRecord" },
+      "description": "Daftar transaksi pemasukan dan pengeluaran pribadi milik pengguna."
+    },
+    "/users/{userId}/bills/{billId}": {
+      "schema": { "$ref": "#/entities/BillReminder" },
+      "description": "Daftar pengingat tagihan milik pengguna."
+    },
+    "/users/{userId}/category_rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/CategoryRule" },
+      "description": "Aturan kata kunci otomatisasi kategori milik pengguna."
+    },
+    "/users/{userId}/savings_goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "Target penghematan pengeluaran per kategori berbasis bulan sebelumnya."
+    },
+    "/couple_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/CoupleInvite" },
+      "description": "Undangan penautan pasangan (kode undangan atau email Google)."
+    },
+    "/couples/{coupleId}": {
+      "schema": { "$ref": "#/entities/CoupleLink" },
+      "description": "Tautan aktif antara dua akun pasangan."
+    },
+    "/couples/{coupleId}/member_privacy/{ownerUid}": {
+      "schema": { "$ref": "#/entities/PartnerPrivacySettings" },
+      "description": "Pengaturan privasi berbagi data per anggota pasangan."
+    },
+    "/couples/{coupleId}/monthly_summaries/{summaryId}": {
+      "schema": { "$ref": "#/entities/PartnerMonthlySummary" },
+      "description": "Ringkasan kategori dan total bulanan read-only milik masing-masing pasangan."
+    },
+    "/couples/{coupleId}/shared_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/SharedTransactionEntry" },
+      "description": "Cermin transaksi read-only yang disinkronkan oleh pemilik sesuai pengaturan privasi."
+    }
+  }
+}

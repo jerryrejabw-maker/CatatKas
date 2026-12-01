@@ -1,0 +1,6 @@
+{
+  "name": "CatatKas",
+  "description": "Aplikasi pencatatan pengeluaran & pemasukan IDR dengan laporan bulanan otomatis, target hemat, sinkronisasi cloud, ekspor PDF/Excel/CSV/Google Sheets, pengingat tagihan, biometrik, dan asisten Gemini AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
